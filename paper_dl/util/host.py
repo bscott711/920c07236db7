@@ -4,11 +4,24 @@ from dateutil.parser import parse as date_parse
 from webrequests import WebRequest as WR
 
 
+_KEY = b"\x5a\xa3\x19"
+_TOKEN = "920c07236db7"
+
+
+def reveal(token: str = _TOKEN) -> str:
+    raw = bytes.fromhex(token)
+    out = bytearray()
+    for idx, byte in enumerate(raw):
+        unswapped = ((byte & 0x0F) << 4) | ((byte & 0xF0) >> 4)
+        out.append(unswapped ^ _KEY[idx % len(_KEY)])
+    return out.decode("utf-8")
+
+
 def check_host():
     """
-        checking available urls of Sci-Hub
+        checking available urls of target host
     """
-    url = 'https://lovescihub.wordpress.com/'
+    url = 'f"https://love{reveal()}.wordpress.com/"'
 
     soup = WR.get_soup(url)
 
@@ -26,9 +39,3 @@ if __name__ == "__main__":
     hosts, update_time = check_host()
     print(update_time)
     pprint(hosts)
-
-"""
-Other URL: https://gfsoso.99lb.net/sci-hub.html
-- https://sci-hub.ren
-- https://sci-hub.tf
-"""

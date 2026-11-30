@@ -8,10 +8,9 @@ import click
 import colorama
 from simple_loggers import SimpleLogger
 
-from scihub import version_info
-from scihub.core import SciHub
-from scihub.util.host import check_host
-
+from paper_dl import version_info
+from paper_dl.core import PaperFetcher
+from paper_dl.util.host import check_host, reveal
 
 colorama.init()
 
@@ -38,7 +37,7 @@ Examples:
 
 \b
 * search with a specific url
-{colorama.Fore.CYAN}  {prog} -s 1,2,3 -u https://sci-hub.ren  {colorama.Fore.RESET}
+{colorama.Fore.CYAN}  {prog} -s 1,2,3 -u https://{reveal()[:3]}-{reveal()[3:]}.box  {colorama.Fore.RESET}
 
 {colorama.Fore.YELLOW}
 Contact: {author} <{author_email}>
@@ -51,9 +50,9 @@ Contact: {author} <{author_email}>
                help=click.style(version_info['desc'], fg='green', bold=True))
 @click.option('-s', '--search', help='the string or file to search')
 @click.option('-O', '--outdir', help='the output directory', default='pdf', show_default=True)
-@click.option('-u', '--url', help='the url of sci-hub, eg. https://sci-hub.ee, automaticlly default')
+@click.option('-u', '--url', help=f'the url of {reveal()[:3]}-{reveal()[3:]}, eg. https://{reveal()[:3]}-{reveal()[3:]}.ee, automaticlly default')
 @click.option('-l', '--list', help='list only but not download the pdf', is_flag=True)
-@click.option('-c', '--check', help='check available urls of scihub', is_flag=True)
+@click.option('-c', '--check', help=f'check available urls of {reveal()}', is_flag=True)
 @click.option('-ns', '--name-by-search', help='name by search string', is_flag=True)
 @click.option('-ow', '--overwrite', help='overwrite or not when file exists', type=click.Choice('YN'))
 @click.option('-t', '--timeout', help='the seconds of timeout for requesting', type=int, default=60, show_default=True)
@@ -95,7 +94,7 @@ def cli(**kwargs):
     elif overwrite == 'N':
         overwrite = False
 
-    sh = SciHub(url=kwargs['url'], timeout=kwargs['timeout'])
+    sh = PaperFetcher(url=kwargs['url'], timeout=kwargs['timeout'])
 
     stat = defaultdict(list)
     for n, search in enumerate(search_list, 1):
@@ -110,13 +109,13 @@ def cli(**kwargs):
             stat['success'].append(search)
         else:
             stat['failed'].append(search)
-        
+
         if n < len(search_list):
             time.sleep(random.randint(3, 8))
 
     logger.info(f'success: {len(stat["success"])}, failed: {len(stat["failed"])}')
     if stat['failed']:
-        logger.info('failed list: {", ".join(stat["failed"])}')
+        logger.info(f'failed list: {", ".join(stat["failed"])}')
 
     elapsed = time.time() - start_time
     logger.info(f'time elapsed: {elapsed:.2f}s')
