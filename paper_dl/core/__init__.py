@@ -127,8 +127,8 @@ class PaperFetcher:
         soup = bs4.BeautifulSoup(resp.text, "html.parser")
         form = soup.select_one('form[method="POST"]')
         if form is not None:
-            action = form.get("action") or "/"
-            post_url = action if str(action).startswith("http") else f"{self.url.rstrip('/')}/{str(action).lstrip('/')}"
+            action = str(form.get("action") or "/")
+            post_url = action if action.startswith("http") else f"{self.url.rstrip('/')}/{action.lstrip('/')}"
             payload: dict[str, str] = {}
             for inp in form.find_all("input"):
                 name = inp.get("name")

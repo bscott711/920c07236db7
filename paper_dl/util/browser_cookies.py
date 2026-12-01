@@ -48,11 +48,14 @@ def fetch_session_with_cookies(
     session.headers.setdefault("Referer", resolved_url)
 
     for cookie in cookies:
+        name = cookie.get("name")
+        if not name:
+            continue
         domain = cookie.get("domain", "").lstrip(".")
         if domain and (resolved_host == domain or resolved_host.endswith(f".{domain}")):
             session.cookies.set(
-                name=cookie["name"],
-                value=cookie["value"],
+                name=name,
+                value=cookie.get("value", ""),
                 domain=cookie.get("domain") or resolved_host,
                 path=cookie.get("path", "/"),
                 secure=bool(cookie.get("secure", False)),
