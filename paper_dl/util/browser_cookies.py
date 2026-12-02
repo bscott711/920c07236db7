@@ -26,13 +26,20 @@ def fetch_session_with_cookies(
         page = context.new_page()
         page.set_default_timeout(timeout_ms)
 
-        page.goto(target_url, wait_until="domcontentloaded")
-        # Give JS challenges time to redirect or set clearance cookies
-        page.wait_for_timeout(4000)
+        page.goto(target_url, wait_until="commit", timeout=15000)
+        try:
+            page.wait_for_function(
+                "() => !document.title.toLowerCase().includes('ddos-guard')",
+                timeout=12000,
+            )
+        except Exception:
+            page.wait_for_timeout(5000)
+
         try:
             page.wait_for_load_state("networkidle", timeout=8000)
         except Exception:
             pass
+
 
         resolved_url = page.url
         resolved_host = urlparse(resolved_url).hostname or host

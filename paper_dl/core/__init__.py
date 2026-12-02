@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 import re
 from urllib.parse import urlparse
 
@@ -8,6 +9,7 @@ from simple_loggers import SimpleLogger
 from webrequests import WebRequest
 
 from paper_dl.util.browser_cookies import fetch_session_with_cookies
+from paper_dl.util.cookie_cache import DEFAULT_COOKIE_FILE, session_from_cookie_file
 from paper_dl.util.host import check_host, reveal
 
 
@@ -23,12 +25,27 @@ class PaperFetcher:
         timeout: int = 30,
         *,
         browser_headless: bool = True,
+        auto_browser_fallback: bool = False,
+        cookie_file: Path = DEFAULT_COOKIE_FILE,
     ):
         self.timeout = timeout
         self.browser_headless = browser_headless
+        self.auto_browser_fallback = auto_browser_fallback
+        self.cookie_file = Path(cookie_file)
         self.logger = SimpleLogger("PaperFetcher")
         self._sessions: dict[str, requests.Session] = {}
         self.url = self._normalize_url(url) if url else self._default_url()
+        self._load_saved_session()
+
+    def _load_saved_session(self) -> None:
+        cached = session_from_cookie_file(
+            self.cookie_file,
+            fallback_host=urlparse(self.url).hostname or "",
+        )
+        if cached is not None:
+            parsed = urlparse(self.url)
+            key = f"{parsed.scheme or 'https'}://{parsed.netloc}" if parsed.netloc else self.url
+            self._sessions[key] = cached
 
     @staticmethod
     def _normalize_url(url: str) -> str:
@@ -81,13 +98,32 @@ class PaperFetcher:
             kwargs["session"] = session
 
         resp = WebRequest.get_response(url, **kwargs)
-        if resp is not None and resp.status_code == 403:
+        needs_handoff = resp is None or resp.status_code in (403, 429, 503)
+
+        if needs_handoff:
+            if not self.auto_browser_fallback:
+                status = resp.status_code if resp is not None else "None"
+                self.logger.warning(
+                    f"Blocked/challenge response ({status}) for {url}; refresh saved cookies if expired"
+                )
+                return resp
+
             self.logger.warning(f"403 challenge detected for {url}; running browser cookie handoff")
             session = self._refresh_session(url)
-            kwargs["session"] = session
-            resp = WebRequest.get_response(url, **kwargs)
+            try:
+                return session.request(
+                    method=method,
+                    url=url,
+                    data=data,
+                    timeout=self.timeout,
+                    stream=stream,
+                )
+            except Exception as exc:
+                self.logger.error(f"Session retry failed for {url}: {exc}")
+                return resp
 
         return resp
+
 
     @staticmethod
     def _extract_pdf_url(html: str, base_url: str) -> str | None:
