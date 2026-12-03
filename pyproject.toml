@@ -17,3 +17,13 @@ dependencies = [
     "simple-loggers>=1.0.5",
     "webrequests>=1.0.8",
 ]
+
+[project.scripts]
+paper-batch = "paper_dl.batch:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["paper_dl*"]

@@ -4,3 +4,4 @@
 pdf
 build.sh
 .env
+*.egg-info/
