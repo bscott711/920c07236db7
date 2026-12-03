@@ -1,5 +1,3 @@
-set shell := ["zsh", "-cu"]
-
 outdir := "/tmp/paper_dl_batch"
 
 fetch *sources:
